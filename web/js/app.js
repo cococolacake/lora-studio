@@ -131,7 +131,7 @@ function renderRail() {
     h("div.nav", PAGES.map(item)),
     h("div.rail-div"),
     h("div.bottom",
-      ctx.update?.newer ? h("button.rail-btn.update-btn", { onclick: showUpdate },
+      ctx.update?.newer ? h("button.rail-btn.update-btn", { onclick: showUpdate, "aria-label": `Update to ${ctx.update.latest.tag}` },
         icon("download"), h("span.badge-dot"), h("span.lbl", "Update"), h("span.tip", `Update available: ${ctx.update.latest.tag}`)) : null,
       ctx.boot?.css_themes?.length ? h("button.rail-btn", { onclick: (e) => themeMenu(ctx, e.currentTarget), "aria-label": "CSS themes", "aria-haspopup": "menu" },
         icon("palette"), h("span.lbl", "Themes"), h("span.tip", `CSS themes (${/Mac/.test(navigator.platform) ? "⌘" : "Ctrl+"}. for the next one)`)) : null,
