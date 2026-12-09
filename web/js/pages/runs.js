@@ -80,8 +80,8 @@ async function detail(ctx, root, runId) {
     h("div.stat", h("div.k", "Status"), h("div.v", { style: { fontSize: "15px", paddingTop: "var(--s2)" } }, statusChip(r.status))),
     stat("Duration", fmtDuration(s.duration)),
     stat("Final loss", fmtLoss(s.loss)),
-    stat("Steps", s.total ? `${s.step}` : "—", s.total ? `/ ${s.total}` : ""),
-    stat("Epochs", s.epochs ? `${s.epoch}` : "—", s.epochs ? `/ ${s.epochs}` : ""));
+    stat("Steps", s.total ? `${s.step}` : "–", s.total ? `/ ${s.total}` : ""),
+    stat("Epochs", s.epochs ? `${s.epoch}` : "–", s.epochs ? `/ ${s.epochs}` : ""));
 
   const outputs = card({ title: "Saved LoRAs", actions: r.config?.output_dir ? btn("Open folder", { icon: "folder", size: "sm", kind: "ghost", onclick: () => api.open_folder(r.config.output_dir) }) : null },
     r.outputs.length ? h("div.list", r.outputs.map((o) => h("div.list-row", h("div.ic.accent", icon("sparkle")),
