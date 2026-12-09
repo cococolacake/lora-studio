@@ -6,13 +6,13 @@ import { logView } from "./components.js";
 
 export function progressStats(p) {
   p = p || {};
-  const speed = p.speed == null ? "—" : `${p.speed}`;
+  const speed = p.speed == null ? "–" : `${p.speed}`;
   return [
-    stat("Step", p.total ? `${p.step}` : "—", p.total ? `/ ${p.total}` : ""),
-    stat("Epoch", p.epochs ? `${p.epoch}` : "—", p.epochs ? `/ ${p.epochs}` : ""),
+    stat("Step", p.total ? `${p.step}` : "–", p.total ? `/ ${p.total}` : ""),
+    stat("Epoch", p.epochs ? `${p.epoch}` : "–", p.epochs ? `/ ${p.epochs}` : ""),
     stat("Loss", fmtLoss(p.loss)),
     stat("Speed", speed, p.speed == null ? "" : p.speed_unit),
-    stat("Time left", p.eta == null ? "—" : fmtDuration(p.eta)),
+    stat("Time left", p.eta == null ? "–" : fmtDuration(p.eta)),
   ];
 }
 

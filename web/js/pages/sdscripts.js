@@ -41,7 +41,7 @@ export default {
       try { st = await api.sd_status(fetch); } catch (e) { toastError(e); return; }
       const behind = st.behind;
       const status = card({ title: "Installed" },
-        kv([["Branch", h("b", st.branch || "—")], ["Commit", h("span.mono", st.commit || "—")], ["Updated", st.commit_age || "—"], ["Latest change", st.commit_subject || "—"]]),
+        kv([["Branch", h("b", st.branch || "–")], ["Commit", h("span.mono", st.commit || "–")], ["Updated", st.commit_age || "–"], ["Latest change", st.commit_subject || "–"]]),
         h("div", { style: { height: "14px" } }),
         h("div.row",
           st.venv ? chip("venv found", "good", "check") : chip("No venv", "bad", "alert"),
