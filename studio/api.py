@@ -65,17 +65,23 @@ class Api:
     def list_css_themes(self):
         return csstheme.list_themes()
 
-    def add_css_theme(self, name, text):
-        saved, items = csstheme.add(name, text)
-        return {"name": saved, "themes": items}
+    def add_css_theme(self, name, text, pack=""):
+        saved, replaced, items = csstheme.add(name, text, pack)
+        return {"name": saved, "replaced": replaced, "themes": items}
+
+    def add_css_pack(self, source, mode=""):
+        return csstheme.add_pack(source, mode)
 
     def import_css_theme(self):
-        """Pick a .css theme with the system file picker (app window). None if cancelled."""
-        path = self._dialog("open", ("CSS themes (*.css)",))
+        """Pick a .css theme or a .zip pack with the system file picker (app window). None if cancelled.
+        A zip comes back like add_css_pack, with its path so the choice for an installed pack can follow."""
+        path = self._dialog("open", ("CSS themes and packs (*.css;*.zip)",))
         if not path:
             return None
-        saved, items = csstheme.add_from_path(path)
-        return {"name": saved, "themes": items}
+        if path.lower().endswith(".zip"):
+            return {**csstheme.add_pack({"path": path}), "path": path}
+        saved, replaced, items = csstheme.add_from_path(path)
+        return {"name": saved, "replaced": replaced, "themes": items}
 
     def css_theme(self, name):
         return csstheme.read(name)
@@ -83,9 +89,39 @@ class Api:
     def delete_css_theme(self, name):
         items = csstheme.delete(name)
         theme = settings.load()["theme"]
-        if theme.get("css") and theme["css"] == csstheme.clean_name(name):
+        if theme.get("css") and csstheme.clean_id(theme["css"]) == csstheme.clean_id(name):
             settings.save({"theme": {**theme, "css": ""}})
         return items
+
+    def _follow_css(self, renamed):
+        """Keep the in-use theme after its pack or file moved. renamed(id) gives the new id, or None."""
+        theme = settings.load()["theme"]
+        new = renamed(csstheme.clean_id(theme["css"])) if theme.get("css") else None
+        if new is not None:
+            settings.save({"theme": {**theme, "css": new}})
+
+    def rename_css_pack(self, pack, new_name):
+        old = csstheme.clean_name(pack)
+        new = csstheme.rename_pack(pack, new_name)
+        self._follow_css(lambda cur: f"{new}/{cur.split('/', 1)[1]}" if cur.startswith(f"{old}/") else None)
+        return {"pack": new, "themes": csstheme.list_themes()}
+
+    def move_css_theme(self, theme_id, pack=""):
+        old = csstheme.clean_id(theme_id)
+        new = csstheme.move(theme_id, pack)
+        self._follow_css(lambda cur: new if cur == old else None)
+        return {"id": new, "themes": csstheme.list_themes()}
+
+    def delete_css_pack(self, pack):
+        gone = csstheme.clean_name(pack)
+        items = csstheme.delete_pack(pack)
+        self._follow_css(lambda cur: "" if cur.startswith(f"{gone}/") else None)
+        return items
+
+    def export_css_pack(self, pack):
+        """Save the pack as a .zip in Downloads (or the home folder). Returns its path."""
+        downloads = Path.home() / "Downloads"
+        return str(csstheme.export_pack(pack, downloads if downloads.is_dir() else Path.home()))
 
     def check_sd_folder(self, path):
         p = Path(path).expanduser()
@@ -120,7 +156,8 @@ class Api:
         return self._dialog("open", types)
 
     def open_folder(self, path):
-        open_in_explorer(path)
+        target = Path(path)
+        open_in_explorer(target if target.is_dir() else target.parent)   # a file opens the folder it's in
         return True
 
     def open_url(self, url):

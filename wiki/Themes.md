@@ -12,6 +12,22 @@ Everything here is in **Settings → Appearance**, and changes apply right away.
 
 Drag a `.css` file anywhere onto **Settings → Appearance** (or click the drop zone to choose one), and it's installed and switched on. It's saved in LoRA Studio's data folder, so updates never touch it, and it's included in backups. Switch between your CSS themes, turn them off or delete them in the same card. Picking one of the built-in themes turns the CSS theme off.
 
+### Theme packs
+
+A pack is a group of CSS themes, shown as one collapsible group with a colour swatch for each theme. Drop a `.zip` of `.css` files to install it as a pack named after the zip, or drop several `.css` files at once and give them a pack name. If the pack is already installed, **Update pack** replaces the themes that are in the zip and keeps the rest, and **Replace pack** removes the old pack first.
+
+A zip can carry an optional `pack.json` to name the pack and set swatch colours:
+
+```json
+{ "name": "Sweets", "swatches": { "Blueberry": "#5B6CFF" } }
+```
+
+Without it, each swatch comes from the theme's `--accent` and `--bg` values. A theme that only has a light version can say so with `--theme-modes: light;` in its `:root` rule, and it's marked "Light only". While a light-only theme is on, the app shows light and the Light/Dark button is hidden. Your dark choice comes back when you switch to a theme that has one.
+
+### Switching themes quickly
+
+Click **Themes** in the sidebar to list your CSS themes without opening Settings. The menu stays open so you can try one theme after another. **Surprise me** picks a random theme from the pack in use, and **Turn off theme** goes back to the built-in look. Press **Ctrl+.** (**⌘.** on a Mac) for the next theme in the pack, and **Ctrl+Shift+.** for the one before.
+
 A CSS theme can set these values for the whole app:
 
 - **Corners:** `--r-xs` (tiny bits like checkboxes), `--r-sm`, `--r-md`, `--r-lg`, `--r-xl` and `--pill`. Set them all to `0` for square corners everywhere. Circles, like switch knobs, stay round.
