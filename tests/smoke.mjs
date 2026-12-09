@@ -49,6 +49,35 @@ if (dataset) {
   for (const t of ["health", "dupes", "resize", "rename"]) await go(`dataset/${t} with folder`, `ctx.go("dataset", { tool: ${JSON.stringify(t)} })`);
 }
 
+// The rail's Themes menu switches between a pack's themes, and a light-only theme shows light and
+// hides the Light/Dark button
+where = "theme packs";
+const call = async (method, ...args) => {
+  const r = await fetch(`${url}/api/${method}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ args }) });
+  const j = await r.json();
+  if (j.error) throw new Error(`${method}: ${j.error}`);
+  return j.result;
+};
+await call("add_css_theme", "Blue.css", ":root { --accent: #5B6CFF; }", "Smoke Pack");
+await call("add_css_theme", "Pastel.css", ":root { --theme-modes: light; --accent: #FF9BB5; }", "Smoke Pack");
+const lookNow = (await call("bootstrap")).settings.theme;
+await call("save_settings", { theme: { ...lookNow, base: "dark", css: "Smoke Pack/Blue" } });
+await page.goto(url);
+await page.waitForTimeout(1200);
+const modeButton = () => page.$('.rail-btn[aria-label="Light mode"], .rail-btn[aria-label="Dark mode"]');
+if (!(await modeButton())) errors.push("[theme packs] the Light/Dark button is missing with a theme that has both looks");
+await page.click('.rail-btn[aria-label="CSS themes"]');
+await page.getByRole("menuitemradio", { name: "Pastel" }).click();
+await page.waitForTimeout(800);
+if ((await call("bootstrap")).settings.theme.css !== "Smoke Pack/Pastel") errors.push("[theme packs] the Themes menu didn't switch the theme");
+if (await modeButton()) errors.push("[theme packs] a light-only theme still shows the Light/Dark button");
+if (await page.evaluate(() => document.documentElement.dataset.base) !== "light") errors.push("[theme packs] a light-only theme didn't show light");
+await page.keyboard.press("Escape");
+await go("settings/appearance with packs", `ctx.go("settings", { section: "appearance" })`);
+if (!(await page.$(".css-pack"))) errors.push("[theme packs] Settings doesn't list the pack as a group");
+await call("delete_css_pack", "Smoke Pack");
+await call("save_settings", { theme: lookNow });
+
 await browser.close();
 if (errors.length) {
   console.error("Smoke test found problems:\n" + errors.join("\n"));

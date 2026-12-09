@@ -112,7 +112,7 @@ def test_dropped_css_themes(monkeypatch, tmp_path):
     monkeypatch.setattr(paths, "data_dir", lambda: tmp_path)
     api = Api()
     r = api.add_css_theme("Starry Sky.css", "body { color: pink; }")
-    assert r["name"] == "Starry Sky" and [t["name"] for t in r["themes"]] == ["Starry Sky"]
+    assert r["name"] == "Starry Sky" and [t["name"] for t in r["themes"][0]["themes"]] == ["Starry Sky"]
     assert api.add_css_theme("../../evil.css", "x")["name"] == "evil"            # no leaving the folder
     assert (tmp_path / "css-themes" / "evil.css").exists()
     api.add_css_theme("Starry Sky.css", "body { color: lilac; }")                   # same name replaces
@@ -121,9 +121,9 @@ def test_dropped_css_themes(monkeypatch, tmp_path):
     with pytest.raises(RuntimeError):
         api.add_css_theme("big.css", "a" * (9 * 1024 * 1024))
     settings.save({"theme": {**settings.load()["theme"], "css": "Starry Sky"}})
-    assert [t["name"] for t in api.delete_css_theme("Starry Sky")] == ["evil"]
+    assert [t["name"] for t in api.delete_css_theme("Starry Sky")[0]["themes"]] == ["evil"]
     assert settings.load()["theme"]["css"] == ""
-    assert api.bootstrap()["css_themes"][0]["name"] == "evil"
+    assert api.bootstrap()["css_themes"][0]["themes"][0]["name"] == "evil"
 
 
 def test_shortcut_helper_is_quiet_off_windows():
@@ -289,3 +289,16 @@ def test_main_git_update_pulls_main_only_on_main(tmp_path, monkeypatch):
     run("switch", "-q", "-c", "my-branch", cwd=app)
     with pytest.raises(RuntimeError, match="not main"):
         selfupdate.update(Task("u"))
+
+
+def test_failed_update_check_says_why(tmp_path, monkeypatch):
+    import urllib.error
+    from studio import paths
+    monkeypatch.setattr(paths, "cache_dir", lambda: tmp_path)
+    monkeypatch.setattr(appupdate, "channel", lambda: "release")
+
+    def fail(url):
+        raise urllib.error.URLError("certificate verify failed")
+    monkeypatch.setattr(appupdate, "_get", fail)
+    r = appupdate.check(force=True)
+    assert r["latest"] is None and r["error"] == "certificate verify failed"

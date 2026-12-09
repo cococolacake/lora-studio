@@ -2,7 +2,8 @@
 import { api } from "./api.js";
 import { h, clear, toast, toastError, store, btn } from "./dom.js";
 import { icon, logo } from "./icons.js";
-import { applyTheme, paintBanner, setTrainingLook } from "./theme.js";
+import { applyTheme, paintBanner, setTrainingLook, cssIsLightOnly } from "./theme.js";
+import { themeMenu, installThemeKeys } from "./themeswap.js";
 import { setNative } from "./components.js";
 import { setMedia } from "./media.js";
 import { updateNow } from "./selfupdate.js";
@@ -103,7 +104,7 @@ const ctx = {
   },
 };
 window.ctx = ctx; // handy in the dev tools console
-window.addEventListener("cssthemechange", () => syncTitlebar());
+window.addEventListener("cssthemechange", () => { syncTitlebar(); renderRail(); });   // a light-only theme has no Dark to switch to
 // A file dropped outside a drop zone must not make the window open that file instead of the app.
 for (const ev of ["dragover", "drop"]) window.addEventListener(ev, (e) => { if ([...(e.dataTransfer?.types || [])].includes("Files")) e.preventDefault(); });
 
@@ -130,9 +131,13 @@ function renderRail() {
     h("div.nav", PAGES.map(item)),
     h("div.rail-div"),
     h("div.bottom",
-      ctx.update?.newer ? h("button.rail-btn.update-btn", { onclick: showUpdate },
+      ctx.update?.newer ? h("button.rail-btn.update-btn", { onclick: showUpdate, "aria-label": `Update to ${ctx.update.latest.tag}` },
         icon("download"), h("span.badge-dot"), h("span.lbl", "Update"), h("span.tip", `Update available: ${ctx.update.latest.tag}`)) : null,
-      h("button.rail-btn", {
+      ctx.boot?.css_themes?.length ? h("button.rail-btn", { onclick: (e) => themeMenu(ctx, e.currentTarget), "aria-label": "CSS themes", "aria-haspopup": "menu" },
+        icon("palette"), h("span.lbl", "Themes"), h("span.tip", `CSS themes (${/Mac/.test(navigator.platform) ? "⌘" : "Ctrl+"}. for the next one)`)) : null,
+      // a theme with only one look has nothing to switch to, so the button goes
+      cssIsLightOnly() ? null : h("button.rail-btn", {
+        "aria-label": base === "dark" ? "Light mode" : "Dark mode",
         onclick: async () => {
           const t = { ...ctx.boot.settings.theme, base: base === "dark" ? "light" : "dark" };
           await ctx.saveSettings({ theme: t });
@@ -223,6 +228,7 @@ async function start() {
     return;
   }
   ctx.state = await api.state().catch(() => null);
+  installThemeKeys(ctx);
   const first = !ctx.boot.sd.configured || !ctx.boot.sd.valid ? "sdscripts" : (store.get("page") || "home");
   ctx.go(first);
   poll();
