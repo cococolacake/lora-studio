@@ -348,17 +348,24 @@ export function viewer(ctx, params, root) {
   }
 
   // Tag overview: every tag with how many images use it. Click a tag to see those images;
-  // rename (or merge) and remove act on all captions and can be undone.
+  // rename (or merge) and remove act on all captions and can be undone. Ticked tags are removed together.
   async function showStats() {
-    const counts = new Map();
-    let nocap = 0;
-    for (const img of data.images) {
-      if (img.caption == null) { nocap++; continue; }
-      for (const k of new Set(parseTags(img.caption).map(tagKey))) counts.set(k, (counts.get(k) || 0) + 1);
-    }
-    const all = [...counts];
+    let all, max, nocap;
+    const picked = new Set();
+    const count = () => {
+      const counts = new Map();
+      nocap = 0;
+      for (const img of data.images) {
+        if (img.caption == null) { nocap++; continue; }
+        for (const k of new Set(parseTags(img.caption).map(tagKey))) counts.set(k, (counts.get(k) || 0) + 1);
+      }
+      all = [...counts];
+      max = Math.max(1, ...all.map((x) => x[1]));
+      picked.forEach((t) => counts.has(t) || picked.delete(t));
+    };
+    count();
     const total = data.images.length || 1;
-    const max = Math.max(1, ...all.map((x) => x[1]));
+    const heading = () => `Tag overview · ${all.length} tags`;
     let q = "", sort = "most";
     const sorters = {
       most: (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
@@ -367,9 +374,25 @@ export function viewer(ctx, params, root) {
     };
     let close;
     const list = h("div.bars", { style: { maxHeight: "52vh", overflow: "auto", paddingRight: "var(--s2)" } });
-    const act = async (fn) => { try { await fn(); close(); load(); } catch (e) { if (!e.quiet) toastError(e); } };
+    // stays open after a rename or remove, so several tags can be cleaned up in one go
+    const act = async (fn) => {
+      try {
+        await fn(); await load();
+        if (!data) return close();   // the folder couldn't be read again; the page behind says so
+        count(); draw(); drawPicked(); list.closest(".modal").querySelector("h3").textContent = heading();
+      }
+      catch (e) { if (!e.quiet) toastError(e); }
+    };
+    const removePicked = btn("Remove selected", { kind: "danger", disabled: true, onclick: () => act(async () => {
+      const tags = [...picked];
+      const names = tags.length > 12 ? `${tags.slice(0, 12).join(", ")} and ${tags.length - 12} more` : tags.join(", ");
+      if (!(await confirmBox(`Remove ${tags.length} tags?`, `${names}. You can undo this.`, "Remove", true))) throw Object.assign(new Error(""), { quiet: true });
+      await api.ds_bulk(folder, "delete", { tags: tags.join(", ") });
+    }) });
+    const drawPicked = () => { removePicked.textContent = picked.size ? `Remove ${picked.size} selected` : "Remove selected"; removePicked.disabled = !picked.size; };
     const draw = () => clear(list, all.filter(([t]) => t.includes(q)).sort(sorters[sort]).slice(0, 500).map(([t, n]) =>
-      h("div.bar-row.stat-row", { style: { gridTemplateColumns: "1fr 110px 74px auto auto" } },
+      h("div.bar-row.stat-row", { style: { gridTemplateColumns: "auto 1fr 110px 74px auto auto" } },
+        Object.assign(checkEl(picked.has(t), (on) => { if (on) picked.add(t); else picked.delete(t); drawPicked(); }), { title: `Select ${t}` }),
         h("button.linkish", { title: "Show the images with this tag", onclick: () => { filter.q = t; filter.mode = "any"; filter.special = ""; applyFilter(); close(); } }, t),
         h("div.b", h("i", { style: { width: `${(n / max) * 100}%` } })),
         h("span.nums.small.muted", `${n} · ${Math.round((n / total) * 100)}%`),
@@ -384,14 +407,15 @@ export function viewer(ctx, params, root) {
           await api.ds_bulk(folder, "delete", { tags: t });
         }) }, "remove"))));
     draw();
-    const p = modal(`Tag overview · ${all.length} tags`, h("div.stack.sm",
+    const p = modal(heading(), h("div.stack.sm",
       h("p.small.muted", { style: { margin: 0 } }, `${data.images.length} images${nocap ? `, ${nocap} without a caption` : ""}. Click a tag to see its images; “Rarest” is handy for spotting typos and junk tags.`),
       h("div.row", { style: { gap: "var(--s3)", flexWrap: "wrap" } },
         h("div.search", { style: { flex: 1, minWidth: "200px" } }, icon("search"), h("input.input", { placeholder: "Search tags", oninput: (e) => { q = e.target.value.toLowerCase(); draw(); } })),
-        seg([["most", "Most used"], ["rare", "Rarest"], ["az", "A–Z"]], sort, (v) => { sort = v; draw(); })),
+        seg([["most", "Most used"], ["rare", "Rarest"], ["az", "A–Z"]], sort, (v) => { sort = v; draw(); }),
+        removePicked),
       list),
       [{ label: "Close", kind: "ghost" }]);
-    close = () => document.querySelector(".scrim")?.remove();
+    close = () => list.closest(".scrim")?.remove();
     await p;
   }
 

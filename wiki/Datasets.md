@@ -18,7 +18,7 @@ Downloads go to the `downloads` folder in LoRA Studio's data folder (`%APPDATA%\
 
 ## The tools
 
-- **Images & tags:** caption editor with tag chips, autocomplete, filters, keyboard shortcuts and bulk add/remove/replace with undo. The **tag overview** shows every tag by how often it's used (sort by rarest to spot typos), and renames or removes it everywhere.
+- **Images & tags:** caption editor with tag chips, autocomplete, filters, keyboard shortcuts and bulk add/remove/replace with undo. The **tag overview** shows every tag by how often it's used (sort by rarest to spot typos), and renames or removes it everywhere. Tick several tags to remove them in one go.
 - **Auto-tagging:** with the WD EVA02 tagger.
 - **Crop & resize:** a Photos-style crop window, plus batch resize to a long side, short side or exact size (e.g. 1024×1024, 832×1216). Originals are always kept.
 - **Duplicates:** finds look-alike images with CLIP; you review before anything moves, then delete them for good with one click.
