@@ -348,7 +348,7 @@ export function viewer(ctx, params, root) {
   }
 
   // Tag overview: every tag with how many images use it. Click a tag to see those images;
-  // rename (or merge) and remove act on all captions and can be undone.
+  // rename (or merge) and remove act on all captions and can be undone. Ticked tags are removed together.
   async function showStats() {
     let all, max, nocap;
     const picked = new Set();
@@ -376,17 +376,23 @@ export function viewer(ctx, params, root) {
     const list = h("div.bars", { style: { maxHeight: "52vh", overflow: "auto", paddingRight: "var(--s2)" } });
     // stays open after a rename or remove, so several tags can be cleaned up in one go
     const act = async (fn) => {
-      try { await fn(); await load(); count(); draw(); drawPicked(); list.closest(".modal").querySelector("h3").textContent = heading(); }
+      try {
+        await fn(); await load();
+        if (!data) return close();   // the folder couldn't be read again; the page behind says so
+        count(); draw(); drawPicked(); list.closest(".modal").querySelector("h3").textContent = heading();
+      }
       catch (e) { if (!e.quiet) toastError(e); }
     };
     const removePicked = btn("Remove selected", { kind: "danger", disabled: true, onclick: () => act(async () => {
-      if (!(await confirmBox(`Remove ${picked.size} tags?`, `${[...picked].join(", ")}. You can undo this.`, "Remove", true))) throw Object.assign(new Error(""), { quiet: true });
-      await api.ds_bulk(folder, "delete", { tags: [...picked].join(", ") });
+      const tags = [...picked];
+      const names = tags.length > 12 ? `${tags.slice(0, 12).join(", ")} and ${tags.length - 12} more` : tags.join(", ");
+      if (!(await confirmBox(`Remove ${tags.length} tags?`, `${names}. You can undo this.`, "Remove", true))) throw Object.assign(new Error(""), { quiet: true });
+      await api.ds_bulk(folder, "delete", { tags: tags.join(", ") });
     }) });
     const drawPicked = () => { removePicked.textContent = picked.size ? `Remove ${picked.size} selected` : "Remove selected"; removePicked.disabled = !picked.size; };
     const draw = () => clear(list, all.filter(([t]) => t.includes(q)).sort(sorters[sort]).slice(0, 500).map(([t, n]) =>
       h("div.bar-row.stat-row", { style: { gridTemplateColumns: "auto 1fr 110px 74px auto auto" } },
-        checkEl(picked.has(t), (on) => { if (on) picked.add(t); else picked.delete(t); drawPicked(); }),
+        Object.assign(checkEl(picked.has(t), (on) => { if (on) picked.add(t); else picked.delete(t); drawPicked(); }), { title: `Select ${t}` }),
         h("button.linkish", { title: "Show the images with this tag", onclick: () => { filter.q = t; filter.mode = "any"; filter.special = ""; applyFilter(); close(); } }, t),
         h("div.b", h("i", { style: { width: `${(n / max) * 100}%` } })),
         h("span.nums.small.muted", `${n} · ${Math.round((n / total) * 100)}%`),
@@ -409,7 +415,7 @@ export function viewer(ctx, params, root) {
         removePicked),
       list),
       [{ label: "Close", kind: "ghost" }]);
-    close = () => document.querySelector(".scrim")?.remove();
+    close = () => list.closest(".scrim")?.remove();
     await p;
   }
 

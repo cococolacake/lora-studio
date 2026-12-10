@@ -57,21 +57,30 @@ if (dataset) {
   if (!tiles.length) errors.push("[viewer with images] no images were shown");
   else { await tiles[0].click(); await page.waitForTimeout(400); }
   // removing ticked tags in the Tag overview leaves the overview open, with those tags gone from its list (#68)
-  await page.click('#main button:has-text("Tags")');
+  await page.click('#main button[title="Tag overview"]');
   const overview = page.locator('.modal:has(h3:has-text("Tag overview"))');
-  const rows = overview.locator(".bar-row");
-  const before = await rows.count();
-  for (const i of [0, 1]) await rows.nth(i).locator("input[type=checkbox]").check();
-  await overview.locator('button:text-is("Remove 2 selected")').click();
-  await page.click('.modal button:text-is("Remove")');
-  await page.waitForTimeout(1500);
-  if (!(await overview.count())) errors.push("[tag overview] it closed after removing tags");
+  const tagCount = async () => Number((await overview.locator("h3").textContent()).match(/(\d+) tags/)[1]);
+  const done = (method) => page.waitForResponse((r) => r.url().endsWith(`/api/${method}`));
+  const before = await tagCount();
+  if (before < 2) await overview.locator('button:text-is("Close")').click();
   else {
-    if ((await rows.count()) !== before - 2) errors.push("[tag overview] the removed tags are still listed");
-    await overview.locator('button:text-is("Close")').click();
+    for (const i of [0, 1]) await overview.locator(".bar-row input[type=checkbox]").nth(i).check();
+    await overview.locator('button:text-is("Remove 2 selected")').click();
+    const [bulk] = await Promise.all([done("ds_bulk"), done("ds_list"), page.click('.modal button:text-is("Remove")')]);
+    const removed = !(await bulk.json()).error;
+    try {
+      await page.waitForTimeout(500);
+      if (!removed) errors.push("[tag overview] removing the ticked tags failed");
+      else if (!(await overview.count())) errors.push("[tag overview] it closed after removing tags");
+      else {
+        if ((await tagCount()) !== before - 2) errors.push("[tag overview] the removed tags are still counted");
+        await overview.locator('button:text-is("Close")').click();
+      }
+    } finally {
+      // put the dataset's captions back
+      if (removed) await Promise.all([done("ds_undo"), page.click('#main button[title="Undo last bulk edit"]')]);
+    }
   }
-  await page.click('#main button[title="Undo last bulk edit"]');   // put the dataset's captions back
-  await page.waitForTimeout(500);
   for (const t of ["health", "dupes", "resize", "rename"]) await go(`dataset/${t} with folder`, `ctx.go("dataset", { tool: ${JSON.stringify(t)} })`);
 }
 
