@@ -35,8 +35,9 @@ function append(el, kids) {
 }
 
 export const clear = (el, ...kids) => { el.replaceChildren(); append(el, kids); return el; };
-// For tiles that update every second: keeps each child and swaps only what's inside it, so a theme's
-// entrance animation on the child doesn't replay on every update.
+// For tiles that update on a timer: keeps each child and swaps only what's inside it, so a theme's
+// entrance animation on the child doesn't replay on every update. A child's own classes and style
+// stay as first filled.
 export const refill = (el, kids) => {
   kids = kids.filter(Boolean);
   if (el.children.length !== kids.length) return clear(el, kids);

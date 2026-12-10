@@ -39,7 +39,7 @@ export default {
             : `1-minute countdown after the last training. Stopping by hand won't trigger it. Applies once.`))));
     }
 
-    let live = null, liveId = null, lastQueueKey = "", lastRunning = null;
+    let live = null, liveId = null, idleKey = "", lastQueueKey = "", lastRunning = null;
     ctx.onLeave(() => live?.stop());
 
     function header(st) {
@@ -58,6 +58,9 @@ export default {
     function current(st) {
       const cur = st.current;
       if (!cur) {
+        const key = `${st.queue.length > 0}|${st.running}`;
+        if (key === idleKey) return;
+        idleKey = key;
         live?.stop(); live = null; liveId = null;
         clear(currentSlot, card(null, empty("sparkle", "Nothing is training", st.queue.length
           ? (st.running ? "Starting the next run…" : "The queue is paused.")
@@ -66,6 +69,7 @@ export default {
         btn("Run history", { icon: "history", onclick: () => ctx.go("runs") }))));
         return;
       }
+      idleKey = "";
       if (liveId !== cur.id) {
         live?.stop();
         live = liveRun(cur.id);
