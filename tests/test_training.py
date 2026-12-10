@@ -142,7 +142,9 @@ def test_a_silent_failure_points_at_the_venv(tmp_path, monkeypatch, code, hint):
     run = {"id": "x", "name": "n", "script": "train_network.py", "config": {}}
     t._execute(run)
     log = (tmp_path / "log.txt").read_text(encoding="utf-8")
-    assert run["status"] == "failed" and ("venv is probably broken" in log) == hint
+    assert run["status"] == "failed"
+    assert ("venv is probably broken" in log) == hint
+    assert any("venv is probably broken" in line for line in t.lines) == hint
     assert log.rstrip().endswith("Finished with exit code 1 (failed).")
 
 

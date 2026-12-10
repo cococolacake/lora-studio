@@ -424,13 +424,14 @@ class Trainer:
             run["status"] = "stopped"
         else:
             run["status"] = "done" if code == 0 else "failed"
-        before = len(self.lines)
+        closing = [f"\n>> Finished with exit code {code} ({run['status']})."]
         if silent and run["status"] == "failed":
-            self._log(">> The trainer quit without printing anything, so its venv is probably broken. "
-                      "Rebuild the venv inside the sd-scripts folder.")
-        self._log(f"\n>> Finished with exit code {code} ({run['status']}).")
+            closing.insert(0, ">> The trainer quit without printing anything, so its venv is probably broken. "
+                              "Rebuild the venv inside the sd-scripts folder.")
+        for line in closing:
+            self._log(line)
         with open(d / "log.txt", "a", encoding="utf-8") as f:
-            f.write("\n".join(self.lines[before:]) + "\n")
+            f.write("\n".join(closing) + "\n")
         run["progress"] = dict(self.parser.progress)
         run["checkpoints"] = list(self.parser.checkpoints)
         self._finish(run)
