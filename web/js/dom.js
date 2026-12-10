@@ -35,6 +35,14 @@ function append(el, kids) {
 }
 
 export const clear = (el, ...kids) => { el.replaceChildren(); append(el, kids); return el; };
+// For tiles that update every second: keeps each child and swaps only what's inside it, so a theme's
+// entrance animation on the child doesn't replay on every update.
+export const refill = (el, kids) => {
+  kids = kids.filter(Boolean);
+  if (el.children.length !== kids.length) return clear(el, kids);
+  kids.forEach((k, i) => el.children[i].replaceChildren(...k.childNodes));
+  return el;
+};
 
 export function btn(label, opts = {}) {
   const { icon: ic, kind = "", onclick, title, disabled, size = "" } = opts;

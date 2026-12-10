@@ -32,6 +32,15 @@ const shapes = await page.evaluate(() => {
 // Chrome reports bevel as superellipse(0) and round as superellipse(1)
 if (!shapes) console.log("[corners] skipped: this browser has no corner-shape");
 else if (shapes.join() !== "superellipse(0),superellipse(0),superellipse(1)") errors.push(`[corners] The theme's corner shape didn't apply, or a circle lost its shape: ${JSON.stringify(shapes)}`);
+// tiles that update every second keep their elements, so a theme's entrance animation doesn't replay (#66)
+const kept = await page.evaluate(async () => {
+  const { h, refill } = await import("/js/dom.js");
+  const box = refill(h("div"), [h("div.stat", "1"), null, h("div.stat", "2")]);
+  const first = box.firstChild;
+  refill(box, [h("div.stat", "3"), h("div.stat", "4")]);
+  return box.firstChild === first && box.textContent === "34";
+});
+if (!kept) errors.push("[tiles] Updating stat tiles replaced the tile elements.");
 for (const t of ["new", "viewer", "health", "dupes", "resize", "rename"]) await go(`dataset/${t}`, `ctx.go("dataset", { tool: ${JSON.stringify(t)} })`);
 
 if (dataset) {

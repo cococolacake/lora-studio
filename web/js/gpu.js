@@ -1,9 +1,12 @@
 // GPU monitor card (nvidia-smi): VRAM, load, temperature, power, plus a small VRAM history line.
 import { api } from "./api.js";
-import { h, card, clear } from "./dom.js";
+import { h, card, clear, refill } from "./dom.js";
 
 export function gpuCard(ctx, { compact = false } = {}) {
   const body = h("div", h("div.small.faint", "Reading GPU…"));
+  const name = h("div.row", { style: { marginBottom: "var(--s3)" } });
+  const tiles = h(compact ? "div.grid.c2" : "div.grid.c4");
+  const below = h("div");
   const el = card({ title: "GPU" }, body);
   const history = [];
   let timer = null, alive = true;
@@ -33,13 +36,14 @@ export function gpuCard(ctx, { compact = false } = {}) {
     history.push(g.mem_used); if (history.length > 90) history.shift();
     const gb = (mb) => (mb / 1024).toFixed(1);
     const tile = (k, v, sub, pct, warn) => h("div.stat", h("div.k", k), h("div.v", { style: { fontSize: "19px" } }, v, sub ? h("small", " " + sub) : null), pct != null ? h("div", { style: { marginTop: "var(--s2)" } }, bar(pct, warn)) : null);
-    clear(body,
-      h("div.row", { style: { marginBottom: "var(--s3)" } }, h("b.small", g.name), st.gpus.length > 1 ? h("span.small.faint", `+${st.gpus.length - 1} more`) : null),
-      h(compact ? "div.grid.c2" : "div.grid.c4",
-        tile("VRAM", gb(g.mem_used), `/ ${gb(g.mem_total)} GB`, memPct, memPct > 95),
-        tile("Load", g.util != null ? `${g.util}%` : "–", "", g.util),
-        compact ? null : tile("Temperature", g.temp != null ? `${g.temp}°` : "–", "C", g.temp, g.temp > 83),
-        compact ? null : tile("Power", g.power != null ? `${Math.round(g.power)}` : "–", g.power_limit ? `/ ${Math.round(g.power_limit)} W` : "W", g.power_limit ? (g.power / g.power_limit) * 100 : null)),
+    if (tiles.parentNode !== body) clear(body, name, tiles, below);
+    clear(name, h("b.small", g.name), st.gpus.length > 1 ? h("span.small.faint", `+${st.gpus.length - 1} more`) : null);
+    refill(tiles, [
+      tile("VRAM", gb(g.mem_used), `/ ${gb(g.mem_total)} GB`, memPct, memPct > 95),
+      tile("Load", g.util != null ? `${g.util}%` : "–", "", g.util),
+      compact ? null : tile("Temperature", g.temp != null ? `${g.temp}°` : "–", "C", g.temp, g.temp > 83),
+      compact ? null : tile("Power", g.power != null ? `${Math.round(g.power)}` : "–", g.power_limit ? `/ ${Math.round(g.power_limit)} W` : "W", g.power_limit ? (g.power / g.power_limit) * 100 : null)]);
+    clear(below,
       compact ? null : h("div", { style: { marginTop: "var(--s3)" } }, h("div.tiny.faint", { style: { marginBottom: "var(--s1)" } }, "VRAM over the last few minutes"), spark(history, g.mem_total || 1)),
       memPct > 97 ? h("div.notice.warn", { style: { marginTop: "var(--s3)" } }, "VRAM is almost full. If training crashes with “out of memory”, try a smaller batch, gradient checkpointing, or block swap.") : null);
     timer = setTimeout(tick, 2000);
