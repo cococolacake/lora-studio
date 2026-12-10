@@ -110,6 +110,42 @@ def test_sample_gif(tmp_path):
         assert im.n_frames == 3
 
 
+def _fake_sd_scripts(tmp_path, monkeypatch):
+    from studio import settings, trainer
+    repo = tmp_path / "sd-scripts"
+    (repo / "library").mkdir(parents=True)
+    (repo / "venv" / "Scripts").mkdir(parents=True)
+    for f in ("train_network.py", "venv/Scripts/python.exe", "venv/Scripts/accelerate.exe"):
+        (repo / f).write_text("")
+    opts = {"sd_scripts_dir": str(repo), "launcher": "accelerate", "accelerate_args": "--num_cpu_threads_per_process 4"}
+    monkeypatch.setattr(settings, "get", lambda k, *a: opts.get(k))
+    monkeypatch.setattr(trainer, "run_dir", lambda rid: tmp_path)
+    monkeypatch.setattr(trainer, "save_run", lambda r: None)
+    return repo, trainer.Trainer.__new__(trainer.Trainer)
+
+
+def test_training_starts_through_the_venv_python(tmp_path, monkeypatch):
+    # accelerate.exe stores the venv's full path, so it stops working when sd-scripts is moved (issue #63)
+    repo, t = _fake_sd_scripts(tmp_path, monkeypatch)
+    cmd = t._command({"id": "x", "script": "train_network.py"})
+    assert cmd[:5] == [str(repo / "venv" / "Scripts" / "python.exe"), "-m", "accelerate.commands.launch",
+                       "--num_cpu_threads_per_process", "4"]
+
+
+@pytest.mark.parametrize("code,hint", [("raise SystemExit(1)", True), ("print('CUDA out of memory'); raise SystemExit(1)", False)])
+def test_a_silent_failure_points_at_the_venv(tmp_path, monkeypatch, code, hint):
+    import threading
+    _, t = _fake_sd_scripts(tmp_path, monkeypatch)
+    t.lock = threading.RLock()
+    monkeypatch.setattr(t, "_command", lambda run: [sys.executable, "-c", code])
+    monkeypatch.setattr(t, "_finish", lambda run: None)
+    run = {"id": "x", "name": "n", "script": "train_network.py", "config": {}}
+    t._execute(run)
+    log = (tmp_path / "log.txt").read_text(encoding="utf-8")
+    assert run["status"] == "failed" and ("venv is probably broken" in log) == hint
+    assert log.rstrip().endswith("Finished with exit code 1 (failed).")
+
+
 def test_each_run_gets_its_own_folder(tmp_path, monkeypatch):
     from studio import settings, trainer
     monkeypatch.setattr(settings, "get", lambda k, *a: True if k == "run_folders" else None)
