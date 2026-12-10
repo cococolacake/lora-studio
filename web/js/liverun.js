@@ -1,6 +1,6 @@
 // Live view of one run: stat tiles, progress, loss chart and log. Used by Queue and Runs.
 import { api } from "./api.js";
-import { h, stat, fmtDuration, fmtLoss, clear } from "./dom.js";
+import { h, stat, fmtDuration, fmtLoss, refill } from "./dom.js";
 import { lossChart } from "./chart.js";
 import { logView } from "./components.js";
 
@@ -40,7 +40,7 @@ export function liveRun(runId, { chartHeight = 240, logHeight = 300, live = true
   }
 
   function update(p) {
-    clear(stats, progressStats(p));
+    refill(stats, progressStats(p));
     const pct = p?.total ? (p.step / p.total) * 100 : 0;
     bar.firstChild.style.width = `${pct}%`;
     bar.classList.toggle("idle", !live);
