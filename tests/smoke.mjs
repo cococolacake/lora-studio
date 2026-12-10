@@ -56,6 +56,22 @@ if (dataset) {
   const tiles = await page.$$(".vtile");
   if (!tiles.length) errors.push("[viewer with images] no images were shown");
   else { await tiles[0].click(); await page.waitForTimeout(400); }
+  // removing ticked tags in the Tag overview leaves the overview open, with those tags gone from its list (#68)
+  await page.click('#main button:has-text("Tags")');
+  const overview = page.locator('.modal:has(h3:has-text("Tag overview"))');
+  const rows = overview.locator(".bar-row");
+  const before = await rows.count();
+  for (const i of [0, 1]) await rows.nth(i).locator("input[type=checkbox]").check();
+  await overview.locator('button:text-is("Remove 2 selected")').click();
+  await page.click('.modal button:text-is("Remove")');
+  await page.waitForTimeout(1500);
+  if (!(await overview.count())) errors.push("[tag overview] it closed after removing tags");
+  else {
+    if ((await rows.count()) !== before - 2) errors.push("[tag overview] the removed tags are still listed");
+    await overview.locator('button:text-is("Close")').click();
+  }
+  await page.click('#main button[title="Undo last bulk edit"]');   // put the dataset's captions back
+  await page.waitForTimeout(500);
   for (const t of ["health", "dupes", "resize", "rename"]) await go(`dataset/${t} with folder`, `ctx.go("dataset", { tool: ${JSON.stringify(t)} })`);
 }
 
