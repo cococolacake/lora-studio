@@ -355,11 +355,8 @@ class Trainer:
         py = sdscripts.venv_python(repo)
         if launcher == "python":
             return [py or "python", *tail]
-        acc = sdscripts.accelerate_exe(repo)
-        acc_args = split_cli_args(settings.get("accelerate_args"))
-        if acc:
-            return [acc, "launch", *acc_args, *tail]
-        return [py or "python", "-m", "accelerate.commands.launch", *acc_args, *tail]
+        # Not the venv's accelerate launcher: it stores the venv's full path and dies silently once the folder is moved.
+        return [py or "python", "-m", "accelerate.commands.launch", *split_cli_args(settings.get("accelerate_args")), *tail]
 
     def _log(self, line):
         self.lines.append(line)
@@ -386,6 +383,7 @@ class Trainer:
         mw.writerow(["step", "epoch", "loss", "t"])
         last_logged_pct = -1
         last_save = time.time()
+        silent = True
         try:
             self.proc = subprocess.Popen(
                 cmd, cwd=str(sdscripts.root()), env=child_env(), stdout=subprocess.PIPE,
@@ -395,6 +393,7 @@ class Trainer:
                 line = raw.rstrip("\n")
                 if not line.strip():
                     continue
+                silent = False
                 is_prog, point = self.parser.feed(line)
                 if is_prog:
                     self.progress_line = line.strip()
@@ -425,9 +424,14 @@ class Trainer:
             run["status"] = "stopped"
         else:
             run["status"] = "done" if code == 0 else "failed"
-        self._log(f"\n>> Finished with exit code {code} ({run['status']}).")
+        closing = [f"\n>> Finished with exit code {code} ({run['status']})."]
+        if silent and run["status"] == "failed":
+            closing.insert(0, ">> The trainer quit without printing anything, so its venv is probably broken. "
+                              "Rebuild the venv inside the sd-scripts folder.")
+        for line in closing:
+            self._log(line)
         with open(d / "log.txt", "a", encoding="utf-8") as f:
-            f.write(self.lines[-1] + "\n")
+            f.write("\n".join(closing) + "\n")
         run["progress"] = dict(self.parser.progress)
         run["checkpoints"] = list(self.parser.checkpoints)
         self._finish(run)
